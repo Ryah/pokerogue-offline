@@ -16,7 +16,7 @@ if [[ "$PLATFORM" == "mobile" || "$PLATFORM" == "android" ]]; then
 
   apply_patch "notch-fix.js"           mobile
   apply_patch "fix-browser.js"         mobile
-  apply_patch "canvas-scale-fix.js"    mobile
+  # direct-touch.js now sizes #app before Phaser FIT; no second CSS transform.
 
 fi
 

@@ -186,7 +186,9 @@ if (mainSrc.includes("wireScreenshotButton")) {
   // Depends on enable-touch-controls-quad-tap.js (all-platform) having
   // already rewritten this import line - guaranteed by apply-patches.sh's
   // fixed order (that patch runs before any mobile-only one).
-  const IMPORT_ANCHOR = `import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";`;
+  const IMPORT_ANCHOR = mainSrc.includes('import { enableTouchControlsOnQuadrupleTap,')
+    ? `import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";`
+    : `import { isMobile, preventDoubleTapZoom } from "#app/touch-controls";`;
   requireAnchor(mainSrc, IMPORT_ANCHOR, "touch-controls import in main.ts (after enable-touch-controls-quad-tap.js)");
 
   const CALL_ANCHOR = "preventDoubleTapZoom();";
@@ -194,7 +196,7 @@ if (mainSrc.includes("wireScreenshotButton")) {
 
   mainSrc = mainSrc.replace(
     IMPORT_ANCHOR,
-    `import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom, wireScreenshotButton } from "#app/touch-controls";`,
+    IMPORT_ANCHOR.replace(' } from', ', wireScreenshotButton } from'),
   );
   mainSrc = mainSrc.replace(CALL_ANCHOR, `${CALL_ANCHOR}\nwireScreenshotButton();`);
 

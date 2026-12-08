@@ -1,0 +1,136 @@
+import { globalScene } from "#app/global-scene";
+import { Button } from "#enums/buttons";
+import { fitGame } from "#system/offline/touch-layout";
+import type Phaser from "phaser";
+
+/** Test positions in an object's own coordinates, including its UI parents' scales. */
+export function localPoint(object: Phaser.GameObjects.Container, x: number, y: number) {
+  return object.getWorldTransformMatrix().applyInverse(x, y);
+}
+
+export function touchHit(object: any, x: number, y: number, padding = 0): boolean {
+  if (!object?.visible || !object.getBounds) return false;
+  for (let parent = object.parentContainer; parent; parent = parent.parentContainer) {
+    if (!parent.visible) return false;
+  }
+  const bounds = object.getBounds();
+  return x >= bounds.x - padding && x <= bounds.right + padding
+    && y >= bounds.y - padding && y <= bounds.bottom + padding;
+}
+
+/** Install once per game, with scene-independent DOM controls surviving scene resets. */
+export function installDirectTouch(game: Phaser.Game): void {
+  if (!game.isBooted) {
+    game.events.once("ready", () => installDirectTouch(game));
+    return;
+  }
+  let direct = true;
+  try { direct = localStorage.getItem("offline-direct-touch") !== "off"; } catch { /* storage unavailable */ }
+  const bar = document.createElement("nav");
+  bar.id = "direct-touch-toolbar";
+  bar.setAttribute("aria-label", "Game touch controls");
+  const more = document.createElement("div");
+  more.id = "direct-touch-more";
+  more.hidden = true;
+  const send = (button: Button) => {
+    if (!globalScene?.uiInputs) return;
+    globalScene.inputMethod = "touch";
+    globalScene.uiInputs.getActionsKeyDown()[button]?.();
+    globalScene.uiInputs.getActionsKeyUp()[button]?.();
+  };
+  const add = (parent: HTMLElement, label: string, action: () => void) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", action);
+    parent.append(button);
+    return button;
+  };
+  add(bar, "Back", () => send(Button.CANCEL));
+  add(bar, "Menu", () => send(Button.MENU));
+  add(bar, "Confirm", () => send(Button.ACTION));
+  add(bar, "Start", () => send(Button.SUBMIT));
+  const moreButton = add(bar, "More", () => {
+    more.hidden = !more.hidden;
+    moreButton.setAttribute("aria-expanded", String(!more.hidden));
+  });
+  moreButton.setAttribute("aria-controls", more.id);
+  moreButton.setAttribute("aria-expanded", "false");
+  for (const [label, button] of [
+    ["Up", Button.UP], ["Down", Button.DOWN], ["Previous", Button.LEFT], ["Next", Button.RIGHT],
+    ["Filters / Stats", Button.STATS], ["Shiny / Next tab", Button.CYCLE_SHINY],
+    ["Form / Previous tab", Button.CYCLE_FORM], ["Gender", Button.CYCLE_GENDER],
+    ["Ability", Button.CYCLE_ABILITY], ["Nature", Button.CYCLE_NATURE],
+    ["Tera / Info", Button.CYCLE_TERA], ["Speed +", Button.SPEED_UP], ["Speed -", Button.SLOW_DOWN],
+  ] as const) add(more, label, () => send(button));
+  const mode = add(more, "", () => {
+    direct = !direct;
+    try { localStorage.setItem("offline-direct-touch", direct ? "on" : "off"); } catch { /* session only */ }
+    updateMode();
+  });
+  document.body.append(bar, more);
+  const updateMode = () => {
+    document.documentElement.dataset.directTouch = String(direct);
+    mode.textContent = direct ? "Use classic controls" : "Use direct touch";
+    resize();
+  };
+  const resize = () => {
+    const app = document.getElementById("app");
+    if (!app) return;
+    // The native layout viewport is stable while the software keyboard opens.
+    const safe = getComputedStyle(document.body);
+    const left = parseFloat(safe.paddingLeft) || 0;
+    const right = parseFloat(safe.paddingRight) || 0;
+    const top = parseFloat(safe.paddingTop) || 0;
+    const bottom = parseFloat(safe.paddingBottom) || 0;
+    const width = document.documentElement.clientWidth - left - right;
+    const height = document.documentElement.clientHeight - top - bottom;
+    const box = fitGame(width, height, direct ? bar.offsetHeight : Math.min(height * 0.32, 220));
+    Object.assign(app.style, {
+      position: "absolute", width: `${box.width}px`, height: `${box.height}px`,
+      left: `${box.left + left}px`, top: `${box.top + top}px`, transform: "none",
+    });
+    game.scale.refresh();
+  };
+  window.addEventListener("resize", resize);
+  const observer = new ResizeObserver(resize);
+  observer.observe(bar);
+  updateMode();
+
+  // Resolve the current UI only on release: no held key, repeat, or stale screen callback.
+  const onPointerUp = (event: PointerEvent) => {
+    if (!direct || !event.isPrimary || event.button !== 0 || event.target !== game.canvas) return;
+    const dx = event.clientX - downX, dy = event.clientY - downY;
+    const ui = globalScene?.ui;
+    if (!ui || ui !== downUi || ui.getHandler() !== downHandler) return;
+    if (Math.hypot(dx, dy) > 32) {
+      // Swipes expose scrolling and page navigation without a virtual D-pad.
+      send(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? Button.RIGHT : Button.LEFT) : (dy < 0 ? Button.DOWN : Button.UP));
+      return;
+    }
+    if (Math.hypot(dx, dy) > 16) return;
+    const rect = game.canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * game.canvas.width / rect.width;
+    const y = (event.clientY - rect.top) * game.canvas.height / rect.height;
+    globalScene.inputMethod = "touch";
+    ui.processPointer(x, y);
+  };
+  let downX = 0, downY = 0;
+  let downUi: typeof globalScene.ui;
+  let downHandler: ReturnType<typeof globalScene.ui.getHandler>;
+  const onPointerDown = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    downX = event.clientX; downY = event.clientY;
+    downUi = globalScene?.ui;
+    downHandler = downUi?.getHandler();
+  };
+  game.canvas.addEventListener("pointerdown", onPointerDown);
+  game.canvas.addEventListener("pointerup", onPointerUp);
+  game.events.once("destroy", () => {
+    window.removeEventListener("resize", resize);
+    observer.disconnect();
+    game.canvas.removeEventListener("pointerdown", onPointerDown);
+    game.canvas.removeEventListener("pointerup", onPointerUp);
+    bar.remove(); more.remove();
+  });
+}

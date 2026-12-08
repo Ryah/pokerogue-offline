@@ -2,6 +2,23 @@
 
 A fully offline wrapper for PokéRogue, available on iOS, Android, Windows, and Linux. Play fully offline with local saves, or import your save from [pokerogue.net](https://pokerogue.net).
 
+## Android direct-touch test build
+
+This fork adds direct selection of menus, starter and party Pokémon, battle commands and moves. Tap the item you want instead of navigating with a virtual D-pad. A compact Back/Menu/Confirm/Start bar stays outside the game; **More** offers secondary actions and a saved switch to classic controls.
+
+The responsive layout keeps the complete game at its original 16:9 proportions, centers it, and adapts to screen resizing. Foldable and portrait screens retain letterboxing so the game is not cropped or stretched.
+
+- [Download the test APK](https://github.com/Ryah/pokerogue-offline/releases/tag/android-touch-v1.12.2.2-test.1) — install **PokeRogue Touch Test** alongside your existing app. It uses a separate application ID and separate saves.
+- The same release includes the exact patched game source ZIP and a SHA-256 checksum file.
+- [Project map and rebuild instructions](docs/ANDROID-TOUCH.md)
+- [Verification results and remaining device checks](docs/ANDROID-TOUCH-VALIDATION.md)
+
+The test uses game **1.12.2.2**, pinned to upstream commit **215a58aaf1e88c94dda8b50457ac16bd2fffcc9b** with Phaser 3. The existing offline-wrapper patches do not yet support the later Phaser 4 migration. This is a prerelease for Android testing, not a replacement for the upstream stable release.
+
+Verified: the touch-only new-game-to-battle path, selecting the second move, five viewport sizes, control-preference persistence, TypeScript, the Android build and APK signing. Physical Pixel Fold folding/unfolding, native lifecycle behavior and secondary menus still need device testing. Cloud-account integration is outside this test build's acceptance scope.
+
+---
+
 ## Features
 
 - Fully offline — no internet required after install
