@@ -97,40 +97,85 @@ export function installDirectTouch(game: Phaser.Game): void {
   observer.observe(bar);
   updateMode();
 
-  // Resolve the current UI only on release: no held key, repeat, or stale screen callback.
-  const onPointerUp = (event: PointerEvent) => {
-    if (!direct || !event.isPrimary || event.button !== 0 || event.target !== game.canvas) return;
-    const dx = event.clientX - downX, dy = event.clientY - downY;
-    const ui = globalScene?.ui;
-    if (!ui || ui !== downUi || ui.getHandler() !== downHandler) return;
-    if (Math.hypot(dx, dy) > 32) {
-      // Swipes expose scrolling and page navigation without a virtual D-pad.
-      send(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? Button.RIGHT : Button.LEFT) : (dy < 0 ? Button.DOWN : Button.UP));
-      return;
-    }
-    if (Math.hypot(dx, dy) > 16) return;
+  const gamePoint = (clientX: number, clientY: number) => {
     const rect = game.canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * game.canvas.width / rect.width;
-    const y = (event.clientY - rect.top) * game.canvas.height / rect.height;
-    globalScene.inputMethod = "touch";
-    ui.processPointer(x, y);
+    return { x: (clientX - rect.left) * game.canvas.width / rect.width,
+      y: (clientY - rect.top) * game.canvas.height / rect.height };
   };
   let downX = 0, downY = 0;
+  let pointerId: number | null = null;
+  let dragged = false, lastRows = 0;
+  let start = { x: 0, y: 0 };
   let downUi: typeof globalScene.ui;
   let downHandler: ReturnType<typeof globalScene.ui.getHandler>;
+  const sameScreen = () => direct && globalScene?.ui === downUi && downUi?.getHandler() === downHandler;
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId || !sameScreen()) return;
+    const dx = event.clientX - downX, dy = event.clientY - downY;
+    if (Math.hypot(dx, dy) > 10) dragged = true;
+    if (!dragged || Math.abs(dy) <= Math.abs(dx)) return;
+    const current = gamePoint(event.clientX, event.clientY);
+    const a = localPoint(downUi, start.x, start.y), b = localPoint(downUi, current.x, current.y);
+    const rows = Math.trunc((a.y - b.y) / downHandler.getPointerScrollStep(start.x, start.y));
+    if (rows !== lastRows) {
+      downUi.processPointerScroll(start.x, start.y, rows - lastRows);
+      lastRows = rows;
+    }
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    onPointerMove(event);
+    pointerId = null;
+    if (!sameScreen()) return;
+    if (dragged) {
+      const dx = event.clientX - downX, dy = event.clientY - downY;
+      if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(dy)) send(dx < 0 ? Button.RIGHT : Button.LEFT);
+      return;
+    }
+    const point = gamePoint(event.clientX, event.clientY);
+    if (point.x < 0 || point.x > game.canvas.width || point.y < 0 || point.y > game.canvas.height) return;
+    globalScene.inputMethod = "touch";
+    downUi.processPointer(point.x, point.y);
+  };
+  const onPointerCancel = () => { pointerId = null; };
   const onPointerDown = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary) { onPointerCancel(); return; }
+    if (!direct || event.button !== 0 || !globalScene?.ui) return;
+    pointerId = event.pointerId;
+    dragged = false; lastRows = 0;
     downX = event.clientX; downY = event.clientY;
-    downUi = globalScene?.ui;
-    downHandler = downUi?.getHandler();
+    start = gamePoint(downX, downY);
+    downUi = globalScene.ui;
+    downHandler = downUi.getHandler();
+    game.canvas.setPointerCapture(event.pointerId);
+  };
+  let wheelRemainder = 0, wheelHandler: typeof downHandler;
+  const onWheel = (event: WheelEvent) => {
+    const ui = globalScene?.ui;
+    if (!direct || !ui) return;
+    const handler = ui.getHandler(), point = gamePoint(event.clientX, event.clientY);
+    if (handler !== wheelHandler) { wheelRemainder = 0; wheelHandler = handler; }
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? game.canvas.clientHeight : 1);
+    const a = gamePoint(0, 0), b = gamePoint(0, delta);
+    wheelRemainder += localPoint(ui, b.x, b.y).y - localPoint(ui, a.x, a.y).y;
+    const step = handler.getPointerScrollStep(point.x, point.y);
+    const rows = Math.trunc(wheelRemainder / step);
+    if (rows) { ui.processPointerScroll(point.x, point.y, rows); wheelRemainder -= rows * step; }
+    event.preventDefault();
   };
   game.canvas.addEventListener("pointerdown", onPointerDown);
-  game.canvas.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
+  game.canvas.addEventListener("wheel", onWheel, { passive: false });
   game.events.once("destroy", () => {
     window.removeEventListener("resize", resize);
     observer.disconnect();
     game.canvas.removeEventListener("pointerdown", onPointerDown);
-    game.canvas.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("pointerup", onPointerUp);
+    window.removeEventListener("pointercancel", onPointerCancel);
+    game.canvas.removeEventListener("wheel", onWheel);
     bar.remove(); more.remove();
   });
 }

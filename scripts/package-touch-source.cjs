@@ -30,9 +30,10 @@ for(const base of ['src','test']) {
 const revisions = {game:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:game,encoding:'utf8'}).trim(),
   assets:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(game,'assets'),encoding:'utf8'}).trim(),
   locales:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:path.join(game,'locales'),encoding:'utf8'}).trim(),
-  applicationId:'xyz.scooom.pkrtouch', version:'1.12.2.2-touch.1'};
+  applicationId:'xyz.scooom.pkrtouch', version:'1.12.2.2-touch.2'};
 zip.file('SOURCE-REVISIONS.json',JSON.stringify(revisions,null,2));
-fs.mkdirSync(path.join(root,'release'),{recursive:true});
+const outputDir=path.join(root,'release','android-touch-test.2');
+fs.mkdirSync(outputDir,{recursive:true});
 zip.generateNodeStream({type:'nodebuffer',streamFiles:true,compression:'DEFLATE',compressionOptions:{level:6}})
-  .pipe(fs.createWriteStream(path.join(root,'release/PokeRogue-Touch-Source.zip')))
+  .pipe(fs.createWriteStream(path.join(outputDir,'PokeRogue-Touch-Source.zip')))
   .on('finish',()=>console.log('Source archive ready.'));

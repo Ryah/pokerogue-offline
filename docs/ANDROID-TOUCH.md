@@ -1,6 +1,6 @@
 # Android direct touch test build
 
-This build adds tap targets to PokéRogue's existing menus instead of simulating a gamepad or moving a cursor through keyboard events. Tap New Game, menu rows, starters, party Pokémon, battle commands, moves, targets, rewards and settings values. Back, Menu, Confirm and Start remain available outside the game. More contains secondary actions and the saved classic-controls switch. Swipe vertically to navigate lists and horizontally to change pages.
+This build adds tap targets to PokéRogue's existing menus instead of simulating a gamepad or moving a cursor through keyboard events. Tap New Game, menu rows, starters, party Pokémon, battle commands, moves, targets, rewards and settings values. Back, Menu, Confirm and Start remain available outside the game. More contains secondary actions and the saved classic-controls switch. Drag vertically to scroll lists and grids directly; mouse wheels work too. Dragging updates the viewport without moving a keyboard cursor first, clamps at list boundaries, and never activates an item. Horizontal swipes change pages.
 
 The viewport preserves 16:9, centers the complete game, reserves the action bar's height, and recalculates on resize. It deliberately keeps letterboxing on square and tall screens: filling those screens would require cropping, stretching, or redesigning every game scene.
 
@@ -32,7 +32,7 @@ Requirements: Node 24, pnpm 10.34.5, Git Bash, Java 21 and Android SDK platform/
 5. In the game, run `pnpm exec cap add android`. From the wrapper root run `node scripts/prepare-touch-apk.cjs`, then run `pnpm exec cap sync android` in the game.
 6. Set `JAVA_HOME`, `ANDROID_HOME` and optionally `GRADLE_USER_HOME`, then run `android/gradlew.bat -p android :app:assembleDebug` from the game. The APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-`prepare-touch-apk.cjs` uses application ID **xyz.scooom.pkrtouch**, version **1.12.2.2-touch.1**, and label **PokeRogue Touch Test**. It applies the existing native wrapper and icons, removes duplicate FileProviders, and omits OAuth callback registrations for this separate test app. Cloud-account sign-in is outside this test build's acceptance scope. Its local saves are separate from the installed stable app; export/import a save if needed. It is locally debug-signed, with no production signing material included in the source archive.
+`prepare-touch-apk.cjs` uses application ID **xyz.scooom.pkrtouch**, version **1.12.2.2-touch.2**, and label **PokeRogue Touch Test**. It applies the existing native wrapper and icons, removes duplicate FileProviders, and omits OAuth callback registrations for this separate test app. Cloud-account sign-in is outside this test build's acceptance scope. Its local saves are separate from the installed stable app; export/import a save if needed. It is locally debug-signed, with no production signing material included in the source archive.
 
 ## Checks
 
@@ -42,7 +42,7 @@ Run from the wrapper root:
 node --test scripts/test-touch-layout.mjs scripts/test-touch-patches.cjs
 ```
 
-Run `pnpm exec tsc --pretty false` and `pnpm build --mode app` in the game. The browser probe uses Playwright from the game's node_modules (`pnpm add -D @playwright/test`, `pnpm exec playwright install chromium`) and a `pnpm exec vite preview --host 127.0.0.1 --port 4173` server. Run `node scripts/probe-touch.cjs` from the wrapper root. It instruments served JS in the test browser to access the running game; that instrumentation is not in the APK.
+Run `node scripts/test-touch-scrolling.cjs` against the preview server below for settings, long item menus, held-item inventory, starter grids and the Pok?dex. Test data is seeded only in the isolated browser context. Run `pnpm exec tsc --pretty false` and `pnpm build --mode app` in the game. The browser probe uses Playwright from the game's node_modules (`pnpm add -D @playwright/test`, `pnpm exec playwright install chromium`) and a `pnpm exec vite preview --host 127.0.0.1 --port 4173` server. Run `node scripts/probe-touch.cjs` from the wrapper root. It instruments served JS in the test browser to access the running game; that instrumentation is not in the APK.
 
 The source ZIP includes this wrapper and the exact patched game source, with source/submodule revision metadata. Dependencies, SDKs, keystores, generated APK contents and binary asset submodules are excluded; the pinned public asset and locale repositories can be fetched for a rebuild.
 

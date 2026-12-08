@@ -57,6 +57,7 @@ apply_patch "update-available-screen.js" all
 # both files already no-ops on non-Capacitor platforms.
 apply_patch "mobile-ota-updater.js"      all
 apply_patch "direct-touch.js"            all
+apply_patch "direct-touch-scrolling.js"  all
 
 # ── Mobile (iOS + Android) ────────────────────────────────────────────────────
 if [[ "$PLATFORM" == "mobile" || "$PLATFORM" == "android" ]]; then

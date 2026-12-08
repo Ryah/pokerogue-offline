@@ -3,10 +3,10 @@
 const fs = require('fs');
 const path = require('path');
 const root = 'pokerogue-src';
-function edit(file, change) {
+function edit(file, change, marker = 'offline-direct-touch') {
   const target = path.join(root, file);
   const original = fs.readFileSync(target, 'utf8');
-  if (original.includes('offline-direct-touch')) return;
+  if (original.includes(marker)) return;
   const eol = original.includes('\r\n') ? '\r\n' : '\n';
   const result = change(original.replace(/\r\n/g, '\n'));
   fs.writeFileSync(target, result.replace(/\n/g, eol));

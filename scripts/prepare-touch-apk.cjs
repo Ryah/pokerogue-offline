@@ -22,8 +22,8 @@ const gradle=path.join(game,'android/app/build.gradle');
 let text=fs.readFileSync(gradle,'utf8');
 text=text.replace(/namespace\s*=\s*"[^"]+"/,`namespace = "${appId}"`)
   .replace(/applicationId "[^"]+"/,`applicationId "${appId}"`)
-  .replace(/versionCode \d+/, 'versionCode 1')
-  .replace(/versionName "[^"]+"/,'versionName "1.12.2.2-touch.1"');
+  .replace(/versionCode \d+/, 'versionCode 2')
+  .replace(/versionName "[^"]+"/,'versionName "1.12.2.2-touch.2"');
 write(gradle,text);
 const strings=path.join(game,'android/app/src/main/res/values/strings.xml');
 text=fs.readFileSync(strings,'utf8').replace(/(<string name="(?:package_name|custom_url_scheme)">)[^<]+/g,`$1${appId}`)
